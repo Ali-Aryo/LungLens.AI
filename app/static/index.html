@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LungLens</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Barlow+Condensed:wght@500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1 class="wordmark">LungLens</h1>
+    <div class="pickers">
+      <fieldset class="picker">
+        <legend>Check for</legend>
+        <div class="segments" id="task-options"></div>
+      </fieldset>
+      <fieldset class="picker">
+        <legend>Model</legend>
+        <div class="segments" id="arch-options"></div>
+      </fieldset>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <section class="viewer" id="viewer" aria-label="X-ray viewer">
+      <div class="lightbox" id="lightbox">
+        <img id="xray" alt="" hidden>
+        <div class="dropzone" id="dropzone">
+          <p class="dropzone-title">Drop a chest X-ray here</p>
+          <p class="dropzone-hint">JPEG or PNG, front view</p>
+          <label class="button" for="file-input">Choose image</label>
+        </div>
+        <input type="file" id="file-input" accept="image/*" class="visually-hidden">
+      </div>
+      <div class="viewer-bar" id="viewer-bar" hidden>
+        <span class="filename" id="filename"></span>
+        <label class="link-button" for="file-input">Replace image</label>
+      </div>
+    </section>
+
+    <section class="reading" aria-labelledby="reading-heading">
+      <h2 id="reading-heading" class="visually-hidden">Reading</h2>
+
+      <div class="result" id="result" aria-live="polite">
+        <p class="result-empty" id="result-empty">Load an X-ray to see what the model predicts.</p>
+        <div id="result-body" hidden>
+          <p class="result-label" id="result-label"></p>
+          <p class="result-sub" id="result-sub"></p>
+          <ul class="probs" id="probs"></ul>
+        </div>
+        <p class="result-error" id="result-error" hidden></p>
+      </div>
+
+      <div class="model-card" id="model-card">
+        <h3 class="model-card-title" id="model-card-title"></h3>
+        <p class="model-card-note" id="model-card-note"></p>
+        <dl class="stats" id="stats"></dl>
+        <p class="model-missing" id="model-missing" hidden>
+          Weights not found. Put <code id="missing-file"></code> in the <code>models/</code> folder and restart the server.
+        </p>
+      </div>
+
+      <p class="disclaimer">CMPT 310 course project. Not a medical device and not for diagnosis.</p>
+    </section>
+  </main>
+
+  <script src="/static/main.js"></script>
+</body>
+</html>
