@@ -19,7 +19,7 @@
       </fieldset>
       <fieldset class="picker">
         <legend>Model</legend>
-        <div class="segments" id="arch-options"></div>
+        <div class="segments" id="model-options"></div>
       </fieldset>
     </div>
   </header>
@@ -51,6 +51,11 @@
           <p class="result-sub" id="result-sub"></p>
           <ul class="probs" id="probs"></ul>
         </div>
+        <div id="compare-body" hidden>
+          <p class="compare-summary" id="compare-summary"></p>
+          <ul class="compare-list" id="compare-list"></ul>
+          <ul class="legend" id="legend" aria-label="Class colours"></ul>
+        </div>
         <p class="result-error" id="result-error" hidden></p>
       </div>
 
@@ -58,9 +63,10 @@
         <h3 class="model-card-title" id="model-card-title"></h3>
         <p class="model-card-note" id="model-card-note"></p>
         <dl class="stats" id="stats"></dl>
-        <p class="model-missing" id="model-missing" hidden>
-          Weights not found. Put <code id="missing-file"></code> in the <code>models/</code> folder and restart the server.
-        </p>
+        <div class="table-wrap" id="compare-table-wrap" hidden>
+          <table class="compare-table" id="compare-table"></table>
+        </div>
+        <p class="model-missing" id="model-missing" hidden></p>
       </div>
 
       <p class="disclaimer">CMPT 310 course project. Not a medical device and not for diagnosis.</p>

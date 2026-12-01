@@ -3,6 +3,11 @@
 Run from the repo root:
     python -m app.server
 then open http://localhost:8000
+
+Endpoints:
+    GET  /api/models    tasks + models the UI can offer (built from app/model.py)
+    POST /api/predict   form fields: file (image), model (model id) -> one prediction
+    POST /api/compare   form fields: file (image), task (task id)   -> every available model's prediction
 """
 
 import io
@@ -30,47 +35,70 @@ def index():
 @app.get("/api/models")
 def list_models():
     return {
-        "tasks": lung.TASKS,
+        "tasks": [{"id": tid, "name": t.name, "classes": list(t.classes)} for tid, t in lung.TASKS.items()],
         "models": [
             {
-                "id": model_id,
-                "task": info["task"],
-                "arch": info["arch"],
-                "file": info["file"],
-                "available": lung.is_available(model_id),
-                "metrics_source": info["metrics_source"],
-                "metrics": info["metrics"],
+                "id": m.id,
+                "task": m.task,
+                "name": m.name,
+                "kind": m.kind,
+                "file": m.file,
+                "available": lung.is_available(m),
+                "metrics_source": m.metrics_source,
+                "metrics": m.metrics,
             }
-            for model_id, info in lung.MODEL_INFO.items()
+            for m in lung.MODELS
         ],
     }
 
 
-@app.post("/api/predict")
-async def predict(file: UploadFile = File(...), model: str = Form("resnet18")):
-    if model not in lung.MODEL_INFO:
-        raise HTTPException(400, f"Unknown model '{model}'.")
-    if not lung.is_available(model):
-        raise HTTPException(
-            404,
-            f"Weights file {lung.MODEL_INFO[model]['file']} not found in {lung.MODELS_DIR}. "
-            "Download it from the LungLens_MS2 Drive folder and put it in the models/ folder.",
-        )
-
+async def read_image(file: UploadFile) -> Image.Image:
     data = await file.read()
     if len(data) > MAX_UPLOAD_BYTES:
         raise HTTPException(413, "Image is larger than 15 MB.")
     try:
         img = Image.open(io.BytesIO(data))
         img.load()
+        return img
     except (UnidentifiedImageError, OSError):
         raise HTTPException(400, "That file isn't an image we can read. Use a JPEG or PNG.")
 
+
+def missing_message(spec) -> str:
+    if spec.kind == "knn":
+        return f"{spec.file} not found in {lung.MODELS_DIR}. Build it with: python -m app.build_knn_data"
+    return (f"Weights file {spec.file} not found in {lung.MODELS_DIR}. "
+            "Download it from the Drive (Assets + Weights) into the models/ folder.")
+
+
+def run_model(spec, img) -> dict:
     try:
-        return lung.classify(model, img)
+        return lung.classify(spec.id, img)
     except RuntimeError as e:
         # usually a state_dict mismatch, i.e. the notebook architecture changed
-        raise HTTPException(500, f"Couldn't run {lung.MODEL_INFO[model]['file']}: {e}")
+        raise HTTPException(500, f"Couldn't run {spec.name} ({spec.file}): {e}")
+
+
+@app.post("/api/predict")
+async def predict(file: UploadFile = File(...), model: str = Form(...)):
+    spec = lung.MODELS_BY_ID.get(model)
+    if spec is None:
+        raise HTTPException(400, f"Unknown model '{model}'.")
+    if not lung.is_available(spec):
+        raise HTTPException(404, missing_message(spec))
+    img = await read_image(file)
+    return run_model(spec, img)
+
+
+@app.post("/api/compare")
+async def compare(file: UploadFile = File(...), task: str = Form(...)):
+    if task not in lung.TASKS:
+        raise HTTPException(400, f"Unknown task '{task}'.")
+    specs = [m for m in lung.MODELS if m.task == task and lung.is_available(m)]
+    if not specs:
+        raise HTTPException(404, "No models for this task are in the models/ folder yet.")
+    img = await read_image(file)
+    return {"task": task, "results": [run_model(spec, img) for spec in specs]}
 
 
 if __name__ == "__main__":
