@@ -1,16 +1,17 @@
 """Model loading + prediction for the web app.
 
-Everything the UI knows about comes from TASKS and MODELS below:
-  - a task is a set of classes (e.g. normal / bacteria / virus)
-  - a model is one trained classifier for a task (a PyTorch .pt file or a KNN)
+Everything the UI knows about comes from MODEL_SETS and MODELS below:
+  - a model set is one milestone's group of models that share the same classes
+    (e.g. Milestone 2: normal / bacteria / virus)
+  - a model is one trained classifier in a set (a PyTorch .pt file or a KNN)
 
-To add a model, append a ModelSpec to MODELS. To add a new set of classes
-(e.g. a 4-class stage for the final), add a Task to TASKS and point the new
-models at it. The frontend builds its menus from /api/models, so no UI changes
-are needed either way.
+To add a model, append a ModelSpec to MODELS. To add a milestone or a new set of
+classes (e.g. the final's 4 classes), add a ModelSet to MODEL_SETS and point the
+new models at it. The frontend builds its menus from /api/models, so no UI
+changes are needed either way.
 
-The model classes, preprocessing and prediction rules are copied from
-MS2/Ali_LungLens_MS2.ipynb so the saved weights load without key mismatches:
+The model classes, preprocessing and prediction rules are copied from the
+MS1 / MS2 notebooks so the saved weights load without key mismatches:
   - 2 classes, 1 output  -> sigmoid, positive class if > 0.5
   - 3+ classes           -> softmax, argmax
   - KNN                  -> predict_proba / argmax, fit on the training images
@@ -35,7 +36,8 @@ IMG_Y = 128
 THRESHOLD = 0.5
 
 MODELS_DIR = Path(os.environ.get("LUNGLENS_MODELS_DIR", Path(__file__).resolve().parent.parent / "models"))
-KNN_DATA_FILE = "knn_train.npz"  # made by app/build_knn_data.py
+KNN_DATA_FILE = "knn_train.npz"                # stage 1/2 training images, made by app/build_knn_data.py
+KNN_DATA_FILE_STAGE3 = "knn_train_stage3.npz"  # final (stage 3) training images, build_knn_data.py --stage 3
 
 
 # ---------------------------------------------------------------------------
@@ -84,67 +86,121 @@ class SmallCNN(nn.Module):
 # ---------------------------------------------------------------------------
 
 @dataclass(frozen=True)
-class Task:
-    name: str            # shown in the UI
-    classes: tuple       # class names, in the same order as the model outputs
+class ModelSet:
+    name: str            # shown in the UI's model set menu
+    classes: tuple       # class names, in the same order as the models' outputs
 
 
 @dataclass(frozen=True)
 class ModelSpec:
     id: str
-    task: str                                   # key into TASKS
+    set: str                                    # key into MODEL_SETS
     name: str                                   # shown in the UI
     kind: str                                   # "torch" or "knn"
     file: str                                   # weights file (or the KNN training data) in models/
     build: Optional[Callable[[], nn.Module]] = None   # torch only: returns the empty architecture
     k: Optional[int] = None                     # knn only: number of neighbours
-    label_map: Optional[Callable] = None        # knn only: stage 2 labels (y3) -> this task's labels
+    label_map: Optional[Callable] = None        # knn only: labels stored in the training data -> this set's labels
     metrics_source: Optional[str] = None
     metrics: Optional[tuple] = field(default=None)    # ((label, value), ...) shown in the UI
 
 
-TASKS = {
-    "stage2": Task("Normal, bacterial or viral", ("NORMAL", "BACTERIA", "VIRUS")),  # = CLASSES3
-    "binary": Task("Normal or pneumonia", ("NORMAL", "PNEUMONIA")),
+# Listed newest first; the UI opens on the first set that has its files in models/.
+MODEL_SETS = {
+    # class order = the final notebook's confusion matrices / stage3_test_results.csv
+    "final_4class": ModelSet("Final: normal, COVID-19, lung opacity or viral pneumonia",
+                             ("NORMAL", "COVID", "LUNG_OPACITY", "VIRAL_PNEUMONIA")),
+    "m2_3class": ModelSet("Milestone 2: normal, bacterial or viral", ("NORMAL", "BACTERIA", "VIRUS")),  # = CLASSES3
+    "m2_2class": ModelSet("Milestone 2: normal or pneumonia (tuned)", ("NORMAL", "PNEUMONIA")),
+    "m1_2class": ModelSet("Milestone 1: normal or pneumonia", ("NORMAL", "PNEUMONIA")),
 }
 
-STAGE2_TEST = "Test set (897 images), stage2_test_results.csv"
-BINARY_TEST = "Test set (897 images), binary_test_results.csv"
+FINAL_TEST = "Test set (3,175 images), stage3_test_results.csv"
+M2_3CLASS_TEST = "Test set (897 images), stage2_test_results.csv"
+M2_2CLASS_TEST = "Test set (897 images), binary_test_results.csv"
+# M1 weights were re-made by re-running MS1_LungLens.ipynb (same seeds and split) on Dec 6, 2026,
+# so these are that run's m1_results.csv; they differ slightly from the M1 report's numbers.
+M1_VAL = "Validation set (832 images), m1_results.csv from the Dec 6 re-run. M1 had no test set run"
+
+# label maps for KNN. knn_train.npz stores stage 2 labels (0 normal, 1 bacteria, 2 virus);
+# knn_train_stage3.npz stores the final's labels in MODEL_SETS["final_4class"] order.
+SAME_LABELS = lambda y: y
+STAGE2_LABELS = SAME_LABELS
+PNEUMONIA_LABELS = lambda y3: (y3 > 0).astype(int)  # bacteria or virus -> pneumonia
 
 MODELS = [
-    # --- stage 2: normal / bacteria / virus ---
-    ModelSpec("stage2_resnet", "stage2", "ResNet-18", "torch", "resnet18_stage2.pt",
+    # --- Final: normal / COVID / lung opacity / viral pneumonia (COVID-19 Radiography dataset) ---
+    ModelSpec("final_4class_resnet", "final_4class", "ResNet-18", "torch", "resnet18_stage3.pt",
+              build=lambda: ResNetXray(n_out=4),
+              metrics_source=FINAL_TEST,
+              metrics=(("Accuracy", 0.942), ("Macro F1", 0.948), ("Macro AUC", 0.992),
+                       ("Normal recall", 0.964), ("COVID-19 recall", 0.948),
+                       ("Lung opacity recall", 0.898), ("Viral pneumonia recall", 0.950))),
+    ModelSpec("final_4class_cnn", "final_4class", "Scratch CNN", "torch", "scratch_cnn_stage3.pt",
+              build=lambda: SmallCNN(n_out=4),
+              metrics_source=FINAL_TEST,
+              metrics=(("Accuracy", 0.862), ("Macro F1", 0.869), ("Macro AUC", 0.972),
+                       ("Normal recall", 0.844), ("COVID-19 recall", 0.878),
+                       ("Lung opacity recall", 0.864), ("Viral pneumonia recall", 0.955))),
+    ModelSpec("final_4class_knn", "final_4class", "KNN (k=9)", "knn", KNN_DATA_FILE_STAGE3, k=9,
+              label_map=SAME_LABELS,
+              metrics_source=FINAL_TEST,
+              metrics=(("Accuracy", 0.787), ("Macro F1", 0.777), ("Macro AUC", 0.926),
+                       ("Normal recall", 0.872), ("COVID-19 recall", 0.618),
+                       ("Lung opacity recall", 0.726), ("Viral pneumonia recall", 0.876))),
+
+    # --- Milestone 2: normal / bacteria / virus ---
+    ModelSpec("m2_3class_resnet", "m2_3class", "ResNet-18", "torch", "resnet18_stage2.pt",
               build=lambda: ResNetXray(n_out=3),
-              metrics_source=STAGE2_TEST,
+              metrics_source=M2_3CLASS_TEST,
               metrics=(("Accuracy", 0.839), ("Macro F1", 0.833), ("Macro AUC", 0.943),
                        ("Normal recall", 0.983), ("Bacteria recall", 0.843), ("Virus recall", 0.684))),
-    ModelSpec("stage2_cnn", "stage2", "Scratch CNN", "torch", "scratch_cnn_stage2.pt",
+    ModelSpec("m2_3class_cnn", "m2_3class", "Scratch CNN", "torch", "scratch_cnn_stage2.pt",
               build=lambda: SmallCNN(n_out=3),
-              metrics_source=STAGE2_TEST,
+              metrics_source=M2_3CLASS_TEST,
               metrics=(("Accuracy", 0.818), ("Macro F1", 0.803), ("Macro AUC", 0.922),
                        ("Normal recall", 0.929), ("Bacteria recall", 0.883), ("Virus recall", 0.584))),
-    ModelSpec("stage2_knn", "stage2", "KNN (k=9)", "knn", KNN_DATA_FILE, k=9,
-              label_map=lambda y3: y3,
-              metrics_source=STAGE2_TEST,
+    ModelSpec("m2_3class_knn", "m2_3class", "KNN (k=9)", "knn", KNN_DATA_FILE, k=9,
+              label_map=STAGE2_LABELS,
+              metrics_source=M2_3CLASS_TEST,
               metrics=(("Accuracy", 0.766), ("Macro F1", 0.745), ("Macro AUC", 0.882),
                        ("Normal recall", 0.792), ("Bacteria recall", 0.894), ("Virus recall", 0.502))),
 
-    # --- binary: normal / pneumonia ---
-    ModelSpec("binary_resnet", "binary", "ResNet-18", "torch", "resnet18_binary_tuned.pt",
+    # --- Milestone 2: normal / pneumonia, tuned ---
+    ModelSpec("m2_2class_resnet", "m2_2class", "ResNet-18", "torch", "resnet18_binary_tuned.pt",
               build=lambda: ResNetXray(n_out=1),
-              metrics_source=BINARY_TEST,
+              metrics_source=M2_2CLASS_TEST,
               metrics=(("Accuracy", 0.982), ("Macro F1", 0.977), ("AUC", 0.997),
                        ("Normal recall", 0.967), ("Pneumonia recall", 0.988))),
-    ModelSpec("binary_cnn", "binary", "Scratch CNN", "torch", "scratch_cnn_binary_tuned.pt",
+    ModelSpec("m2_2class_cnn", "m2_2class", "Scratch CNN", "torch", "scratch_cnn_binary_tuned.pt",
               build=lambda: SmallCNN(n_out=1),
-              metrics_source=BINARY_TEST,
+              metrics_source=M2_2CLASS_TEST,
               metrics=(("Accuracy", 0.963), ("Macro F1", 0.953), ("AUC", 0.991),
                        ("Normal recall", 0.933), ("Pneumonia recall", 0.974))),
-    ModelSpec("binary_knn", "binary", "KNN (k=3)", "knn", KNN_DATA_FILE, k=3,
-              label_map=lambda y3: (y3 > 0).astype(int),  # bacteria or virus -> pneumonia
-              metrics_source=BINARY_TEST,
+    ModelSpec("m2_2class_knn", "m2_2class", "KNN (k=3)", "knn", KNN_DATA_FILE, k=3,
+              label_map=PNEUMONIA_LABELS,
+              metrics_source=M2_2CLASS_TEST,
               metrics=(("Accuracy", 0.924), ("Macro F1", 0.896), ("AUC", 0.948),
                        ("Normal recall", 0.758), ("Pneumonia recall", 0.985))),
+
+    # --- Milestone 1: normal / pneumonia, untuned ---
+    # Same architectures as the M2 2-class models, just the M1 weights. The M1 KNN is the
+    # same model as the M2 one (k=3 was kept), listed here so M1 can be compared as a whole.
+    ModelSpec("m1_2class_resnet", "m1_2class", "ResNet-18", "torch", "resnet18_m1.pt",
+              build=lambda: ResNetXray(n_out=1),
+              metrics_source=M1_VAL,
+              metrics=(("Accuracy", 0.974), ("Macro F1", 0.967),
+                       ("Normal recall", 0.923), ("Pneumonia recall", 0.993))),
+    ModelSpec("m1_2class_cnn", "m1_2class", "Scratch CNN", "torch", "scratch_cnn_m1.pt",
+              build=lambda: SmallCNN(n_out=1),
+              metrics_source=M1_VAL,
+              metrics=(("Accuracy", 0.945), ("Macro F1", 0.932),
+                       ("Normal recall", 0.906), ("Pneumonia recall", 0.960))),
+    ModelSpec("m1_2class_knn", "m1_2class", "KNN (k=3)", "knn", KNN_DATA_FILE, k=3,
+              label_map=PNEUMONIA_LABELS,
+              metrics_source=M1_VAL,
+              metrics=(("Accuracy", 0.917), ("Macro F1", 0.892),
+                       ("Normal recall", 0.773), ("Pneumonia recall", 0.973))),
 ]
 
 MODELS_BY_ID = {m.id: m for m in MODELS}
@@ -174,19 +230,27 @@ def load_torch_model(model_id: str) -> nn.Module:
 
 @lru_cache(maxsize=None)
 def load_knn_data(path: Path):
-    """Training images as the notebook's X_train (n, 16384) float32 in [0, 1], plus stage 2 labels."""
+    """Training images as the notebook's X_train (n, 16384) float32 in [0, 1], plus their labels.
+    (The final's file is ~1 GB in memory once loaded, so it's only loaded when a final KNN is used.)"""
     data = np.load(path)
-    X = data["X"].reshape(len(data["X"]), -1).astype(np.float32) / 255.0
-    return X, data["y3"].astype(int)
+    X = data["X"].reshape(len(data["X"]), -1).astype(np.float32)
+    X /= 255.0  # in place: same values as the notebook's / 255.0, without a second copy in memory
+    y = data["y"] if "y" in data else data["y3"]  # first knn_train.npz used the name y3
+    return X, y.astype(int)
+
+
+def load_knn(model_id: str):
+    spec = MODELS_BY_ID[model_id]
+    return fit_knn(weights_path(spec), spec.k, spec.label_map)
 
 
 @lru_cache(maxsize=None)
-def load_knn(model_id: str):
+def fit_knn(path: Path, k: int, label_map):
+    """Cached by (data, k, labels), so identical KNNs (e.g. M1's and M2's 2-class k=3) share one fit."""
     from sklearn.neighbors import KNeighborsClassifier
 
-    spec = MODELS_BY_ID[model_id]
-    X, y3 = load_knn_data(weights_path(spec))
-    return KNeighborsClassifier(n_neighbors=spec.k, weights="distance").fit(X, spec.label_map(y3))
+    X, y = load_knn_data(path)
+    return KNeighborsClassifier(n_neighbors=k, weights="distance").fit(X, label_map(y))
 
 
 # ---------------------------------------------------------------------------
@@ -201,7 +265,7 @@ def preprocess(img: Image.Image) -> np.ndarray:
 
 
 def class_probabilities(spec: ModelSpec, arr: np.ndarray) -> np.ndarray:
-    """One probability per class, in TASKS[spec.task].classes order."""
+    """One probability per class, in MODEL_SETS[spec.set].classes order."""
     if spec.kind == "knn":
         knn = load_knn(spec.id)
         return knn.predict_proba(arr.reshape(1, -1))[0]
@@ -218,7 +282,7 @@ def class_probabilities(spec: ModelSpec, arr: np.ndarray) -> np.ndarray:
 
 def classify(model_id: str, img: Image.Image) -> dict:
     spec = MODELS_BY_ID[model_id]
-    classes = TASKS[spec.task].classes
+    classes = MODEL_SETS[spec.set].classes
     probs = class_probabilities(spec, preprocess(img))
 
     if len(classes) == 2:  # binary: positive class above the 0.5 cutoff (same as argmax, ties -> first class)

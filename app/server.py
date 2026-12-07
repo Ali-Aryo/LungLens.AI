@@ -5,9 +5,10 @@ Run from the repo root:
 then open http://localhost:8000
 
 Endpoints:
-    GET  /api/models    tasks + models the UI can offer (built from app/model.py)
+    GET  /api/models    model sets + models the UI can offer (built from app/model.py)
     POST /api/predict   form fields: file (image), model (model id) -> one prediction
-    POST /api/compare   form fields: file (image), task (task id)   -> every available model's prediction
+    POST /api/compare   form fields: file (image), set (set id, or "all" for every milestone)
+                        -> every available model's prediction
 """
 
 import io
@@ -35,11 +36,11 @@ def index():
 @app.get("/api/models")
 def list_models():
     return {
-        "tasks": [{"id": tid, "name": t.name, "classes": list(t.classes)} for tid, t in lung.TASKS.items()],
+        "sets": [{"id": sid, "name": ms.name, "classes": list(ms.classes)} for sid, ms in lung.MODEL_SETS.items()],
         "models": [
             {
                 "id": m.id,
-                "task": m.task,
+                "set": m.set,
                 "name": m.name,
                 "kind": m.kind,
                 "file": m.file,
@@ -91,14 +92,14 @@ async def predict(file: UploadFile = File(...), model: str = Form(...)):
 
 
 @app.post("/api/compare")
-async def compare(file: UploadFile = File(...), task: str = Form(...)):
-    if task not in lung.TASKS:
-        raise HTTPException(400, f"Unknown task '{task}'.")
-    specs = [m for m in lung.MODELS if m.task == task and lung.is_available(m)]
+async def compare(file: UploadFile = File(...), set: str = Form(...)):
+    if set != "all" and set not in lung.MODEL_SETS:
+        raise HTTPException(400, f"Unknown model set '{set}'.")
+    specs = [m for m in lung.MODELS if (set == "all" or m.set == set) and lung.is_available(m)]
     if not specs:
-        raise HTTPException(404, "No models for this task are in the models/ folder yet.")
+        raise HTTPException(404, "No models for this set are in the models/ folder yet.")
     img = await read_image(file)
-    return {"task": task, "results": [run_model(spec, img) for spec in specs]}
+    return {"set": set, "results": [run_model(spec, img) for spec in specs]}
 
 
 if __name__ == "__main__":

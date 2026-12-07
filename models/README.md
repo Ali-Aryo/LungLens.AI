@@ -1,15 +1,20 @@
 # Model files
 
-Put the trained model files here; they're git-ignored, so get them from the Drive (`Assets + Weights`). The web app looks for:
+Put the trained model files here; they're git-ignored, so get them from the Drive. If Drive renamed a file to `Copy of ...`, remove that part.
 
-| File | Model |
-| --- | --- |
-| `resnet18_stage2.pt` | ResNet-18, normal / bacterial / viral |
-| `scratch_cnn_stage2.pt` | Scratch CNN, normal / bacterial / viral |
-| `resnet18_binary_tuned.pt` | ResNet-18, normal vs pneumonia (R2) |
-| `scratch_cnn_binary_tuned.pt` | Scratch CNN, normal vs pneumonia (C3) |
-| `knn_train.npz` | Training images for both KNN models (k=9 and k=3), made by `python -m app.build_knn_data` |
+| File | Model set | Model |
+| --- | --- | --- |
+| `resnet18_stage3.pt` | Final (4 classes) | ResNet-18 |
+| `scratch_cnn_stage3.pt` | Final (4 classes) | Scratch CNN |
+| `knn_train_stage3.npz` | Final (4 classes) | KNN (k=9) training images, from `python -m app.build_knn_data --stage 3` |
+| `resnet18_stage2.pt` | Milestone 2 (3 classes) | ResNet-18 |
+| `scratch_cnn_stage2.pt` | Milestone 2 (3 classes) | Scratch CNN |
+| `resnet18_binary_tuned.pt` | Milestone 2 (2 classes, tuned) | ResNet-18 (R2) |
+| `scratch_cnn_binary_tuned.pt` | Milestone 2 (2 classes, tuned) | Scratch CNN (C3) |
+| `resnet18_m1.pt` | Milestone 1 (2 classes) | ResNet-18 |
+| `scratch_cnn_m1.pt` | Milestone 1 (2 classes) | Scratch CNN |
+| `knn_train.npz` | Milestones 1 and 2 | All milestone KNNs' training images, from `python -m app.build_knn_data` |
 
-The `.pt` files are `state_dict`s saved with `torch.save(model.state_dict(), ...)`. If Drive renamed a file to `Copy of ...`, remove that part. A model whose file is missing shows up greyed out in the UI.
+The `.pt` files are `state_dict`s saved with `torch.save(model.state_dict(), ...)`. A model whose file is missing shows up greyed out in the UI.
 
 To keep these files somewhere else, set `LUNGLENS_MODELS_DIR=/path/to/folder` before starting the server.
