@@ -1,2 +1,60 @@
 # LungLens.AI
 A ML chest X-ray classifier
+
+## Web app
+
+A local web page for running the trained models on a chest X-ray. Pick a **model set** (one milestone's models: Milestone 1 with 2 classes, Milestone 2 with 2 or 3 classes, or the final with 4 classes) and a model (ResNet-18, Scratch CNN or KNN). **All models** runs every model in the set on the same X-ray, and **Every model, all milestones** runs all of them, so you can see how each milestone's models differ.
+
+### Setup (once)
+
+1. **Model files:** put these in `models/` (they're git-ignored, so get them from the Drive). If Drive renamed a file to `Copy of ...`, remove that part. A set or model whose files are missing shows up greyed out, so you can start with any subset.
+
+   | Model set | Files |
+   | --- | --- |
+   | Final: normal, COVID-19, lung opacity, viral pneumonia | `resnet18_stage3.pt`, `scratch_cnn_stage3.pt`, `knn_train_stage3.npz` |
+   | Milestone 2: normal, bacterial, viral | `resnet18_stage2.pt`, `scratch_cnn_stage2.pt`, `knn_train.npz` |
+   | Milestone 2: normal or pneumonia (tuned) | `resnet18_binary_tuned.pt`, `scratch_cnn_binary_tuned.pt`, `knn_train.npz` |
+   | Milestone 1: normal or pneumonia | `resnet18_m1.pt`, `scratch_cnn_m1.pt`, `knn_train.npz` |
+
+   The `.npz` files are the KNN training images (see below).
+2. **Python environment**, from the repo root:
+   ```
+   python3 -m venv .venv
+   source .venv/bin/activate        # Windows: .venv\Scripts\activate
+   pip install -r app/requirements.txt
+   ```
+
+### Run it
+
+```
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+python -m app.server
+```
+
+Open http://localhost:8000, choose a model set and a model, then drop in, choose or paste an X-ray. Stop the server with Ctrl+C.
+
+To test fairly, use X-rays from each dataset's **test** split: rows with `new_split` = `test` in `data/splits.csv` (Kaggle chest-xray-pneumonia) for the milestones, and `split` = `test` in `data/splits_stage3.csv` (COVID-19 Radiography Database) for the final.
+
+### Building the KNN training data
+
+KNN has no weights; it compares a new X-ray to every training X-ray, so it needs the training images. `app/build_knn_data.py` packs them with the same preprocessing and order as the notebooks' `X_train`:
+
+```
+python -m app.build_knn_data             # milestones -> models/knn_train.npz (~56 MB, downloads ~2.3 GB)
+python -m app.build_knn_data --stage 3   # final      -> models/knn_train_stage3.npz (~200 MB, downloads the COVID-19 dataset)
+```
+
+Each one downloads its dataset with kagglehub and takes a few minutes. Add `--data-root /path/to/dataset` to use a copy you already have. Upload the results to the Drive so nobody else has to build them. The final KNN uses about 1 GB of memory once it's loaded (only when you pick it).
+
+### How it works
+
+- `app/model.py`: the notebooks' model classes and preprocessing (grayscale, 128×128, scaled to [0, 1]), the list of model sets and models, and `classify()`. Prediction rules match the notebooks: sigmoid with a 0.5 cutoff for 2 classes, softmax/argmax for 3+, `predict_proba` for KNN.
+- `app/server.py`: serves the page. `POST /api/predict` runs one model; `POST /api/compare` runs every available model in a set (or `set=all` for every set).
+- `app/static/`: the page (HTML, CSS, JS). It builds its menus from `GET /api/models`, so it never needs editing for new models.
+
+### Adding a model or milestone
+
+1. For a new milestone or set of classes, add a `ModelSet` to `MODEL_SETS` in `app/model.py`, with the class names in the same order as the models' outputs.
+2. Add a `ModelSpec` to `MODELS` for each model: its set, display name, `.pt` file, a `build` function that returns the empty architecture (or `kind="knn"` with `k`), and its test scores.
+3. If an architecture is new, copy its class from the notebook into `app/model.py`. For a KNN on a new dataset, add a stage to `STAGES` in `app/build_knn_data.py`.
+4. Put the files in `models/` and restart the server. The new set shows up in the menu and in the "every model" comparison.
