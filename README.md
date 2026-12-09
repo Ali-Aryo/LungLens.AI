@@ -1,5 +1,25 @@
 # LungLens.AI
-A ML chest X-ray classifier
+An ML chest X-ray classifier. Each stage trains three models (KNN, a scratch CNN and a fine-tuned ResNet-18) on 128×128 grayscale X-rays, and a local web app runs them on any X-ray you upload.
+
+| Folder | What's in it |
+| --- | --- |
+| `MS1/`, `MS2/`, `Final/` | Training notebooks for Milestone 1, Milestone 2 and the final stage |
+| `data/` | Frozen train/val/test splits: `splits.csv` (Milestones 1–2) and `splits_stage3.csv` (final) |
+| `app/` | The web app (FastAPI backend, HTML/CSS/JS page) and the KNN data builder |
+| `models/` | Trained weights the web app loads |
+| `test_images/` | 28 labelled test-split X-rays to try in the web app |
+
+## Training notebooks
+
+The models were trained in Google Colab on a T4 GPU; you don't need to rerun them to use the web app.
+
+| Notebook | Stage | Dataset | Saves |
+| --- | --- | --- | --- |
+| `MS1/MS1_LungLens.ipynb` | Milestone 1: normal or pneumonia | Kaggle chest-xray-pneumonia | `resnet18_m1.pt`, `scratch_cnn_m1.pt`, and makes `splits.csv` |
+| `MS2/MS2_LungLens.ipynb` | Milestone 2: tuned 2-class, then normal/bacterial/viral | Kaggle chest-xray-pneumonia | `*_binary_tuned.pt`, `*_stage2.pt` |
+| `Final/Final_LungLens.ipynb` | Final: normal/COVID-19/lung opacity/viral pneumonia | COVID-19 Radiography Database | `*_stage3.pt`, and makes `splits_stage3.csv` |
+
+To rerun one, open it in Colab, choose a GPU runtime (Runtime > Change runtime type) and run all cells. Each notebook downloads its dataset with kagglehub; Colab already has the other libraries. MS1 saves its weights in the Colab session's working folder (download them before the session ends). MS2 and Final mount Google Drive and save their weights, figures and result CSVs there (`MyDrive/LungLens_MS2`, `MyDrive/LungLens_Final`). Copy any `.pt` files into `models/` to use them in the web app.
 
 ## Web app
 
@@ -17,7 +37,7 @@ A local web page for running the trained models on a chest X-ray. Pick a **model
    | Milestone 1: normal or pneumonia | `resnet18_m1.pt`, `scratch_cnn_m1.pt`, `knn_train.npz` |
 
    The `.npz` files are the KNN training images (see below); they're the only files you have to make yourself.
-2. **Python environment**, from the repo root:
+2. **Python environment** (tested with Python 3.12), from the repo root:
    ```
    python3 -m venv .venv
    source .venv/bin/activate        # Windows: .venv\Scripts\activate
