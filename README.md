@@ -7,7 +7,7 @@ A local web page for running the trained models on a chest X-ray. Pick a **model
 
 ### Setup (once)
 
-1. **Model files:** put these in `models/` (they're git-ignored, so get them from the Drive). If Drive renamed a file to `Copy of ...`, remove that part. A set or model whose files are missing shows up greyed out, so you can start with any subset.
+1. **Model files:** the trained weights (`.pt` files, about 175 MB in all) are included in `models/`, so cloning the repo is enough to run every ResNet-18 and Scratch CNN. The KNN training images (`.npz` files) are not included because they're too large for GitHub; build them yourself (see below) if you want the KNN models. A set or model whose files are missing shows up greyed out.
 
    | Model set | Files |
    | --- | --- |
@@ -16,7 +16,7 @@ A local web page for running the trained models on a chest X-ray. Pick a **model
    | Milestone 2: normal or pneumonia (tuned) | `resnet18_binary_tuned.pt`, `scratch_cnn_binary_tuned.pt`, `knn_train.npz` |
    | Milestone 1: normal or pneumonia | `resnet18_m1.pt`, `scratch_cnn_m1.pt`, `knn_train.npz` |
 
-   The `.npz` files are the KNN training images (see below).
+   The `.npz` files are the KNN training images (see below); they're the only files you have to make yourself.
 2. **Python environment**, from the repo root:
    ```
    python3 -m venv .venv
@@ -33,7 +33,22 @@ python -m app.server
 
 Open http://localhost:8000, choose a model set and a model, then drop in, choose or paste an X-ray. Stop the server with Ctrl+C.
 
-To test fairly, use X-rays from each dataset's **test** split: rows with `new_split` = `test` in `data/splits.csv` (Kaggle chest-xray-pneumonia) for the milestones, and `split` = `test` in `data/splits_stage3.csv` (COVID-19 Radiography Database) for the final.
+### Test images
+
+`test_images/` has 28 X-rays to try, all from the **test** splits, so no model saw them during training or tuning. Each file is named after its true label:
+
+| Folder | Use with | Images |
+| --- | --- | --- |
+| `test_images/milestones/` | Milestone 1 and 2 model sets | 4 each of `NORMAL`, `BACTERIA`, `VIRUS` (for the 2-class sets, `BACTERIA` and `VIRUS` both mean `PNEUMONIA`) |
+| `test_images/final/` | Final model set | 4 each of `NORMAL`, `COVID`, `LUNG_OPACITY`, `VIRAL_PNEUMONIA` |
+
+`test_images/labels.csv` lists every file's true label and its path in the original dataset. To try more, use any row with `new_split` = `test` in `data/splits.csv` (milestones) or `split` = `test` in `data/splits_stage3.csv` (final).
+
+The models were trained on these two datasets only, so X-rays from other sources (for example, from the internet) give much less reliable results. See the write-up's Limitations section.
+
+The test images come from:
+- **Chest X-Ray Images (Pneumonia)** (Kaggle, paultimothymooney/chest-xray-pneumonia): Kermany, D., Zhang, K. and Goldbaum, M., 2018. Labeled Optical Coherence Tomography (OCT) and Chest X-Ray Images for Classification. Mendeley Data, v2.
+- **COVID-19 Radiography Database** (Kaggle, tawsifurrahman/covid19-radiography-database), whose authors ask that these be cited: Chowdhury, M.E.H. et al., 2020. Can AI help in screening Viral and COVID-19 pneumonia? IEEE Access, 8, pp. 132665–132676; and Rahman, T. et al., 2020. Exploring the Effect of Image Enhancement Techniques on COVID-19 Detection using Chest X-ray Images. arXiv:2012.02238.
 
 ### Building the KNN training data
 
@@ -44,7 +59,7 @@ python -m app.build_knn_data             # milestones -> models/knn_train.npz (~
 python -m app.build_knn_data --stage 3   # final      -> models/knn_train_stage3.npz (~200 MB, downloads the COVID-19 dataset)
 ```
 
-Each one downloads its dataset with kagglehub and takes a few minutes. Add `--data-root /path/to/dataset` to use a copy you already have. Upload the results to the Drive so nobody else has to build them. The final KNN uses about 1 GB of memory once it's loaded (only when you pick it).
+Each one downloads its dataset with kagglehub and takes a few minutes. Add `--data-root /path/to/dataset` to use a copy you already have. The results stay out of git (`knn_train_stage3.npz` is over GitHub's 100 MB file limit). The final KNN uses about 1 GB of memory once it's loaded (only when you pick it).
 
 ### How it works
 
@@ -57,4 +72,4 @@ Each one downloads its dataset with kagglehub and takes a few minutes. Add `--da
 1. For a new milestone or set of classes, add a `ModelSet` to `MODEL_SETS` in `app/model.py`, with the class names in the same order as the models' outputs.
 2. Add a `ModelSpec` to `MODELS` for each model: its set, display name, `.pt` file, a `build` function that returns the empty architecture (or `kind="knn"` with `k`), and its test scores.
 3. If an architecture is new, copy its class from the notebook into `app/model.py`. For a KNN on a new dataset, add a stage to `STAGES` in `app/build_knn_data.py`.
-4. Put the files in `models/` and restart the server. The new set shows up in the menu and in the "every model" comparison.
+4. Put the files in `models/` (keep `.pt` files under GitHub's 100 MB limit) and restart the server. The new set shows up in the menu and in the "every model" comparison.

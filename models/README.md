@@ -1,6 +1,6 @@
 # Model files
 
-Put the trained model files here; they're git-ignored, so get them from the Drive. If Drive renamed a file to `Copy of ...`, remove that part.
+The trained `.pt` weights are included in the repo. The KNN `.npz` files are git-ignored (too large for GitHub); build them with `python -m app.build_knn_data` if you want the KNN models.
 
 | File | Model set | Model |
 | --- | --- | --- |
