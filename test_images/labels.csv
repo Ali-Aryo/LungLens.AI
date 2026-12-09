@@ -1,0 +1,29 @@
+file,true_label,two_class_label,model_sets,original_path
+milestones/BACTERIA_01.jpeg,BACTERIA,PNEUMONIA,"Milestone 1 and 2 (normal/pneumonia, normal/bacterial/viral)",train/PNEUMONIA/person554_bacteria_2320.jpeg
+milestones/BACTERIA_02.jpeg,BACTERIA,PNEUMONIA,"Milestone 1 and 2 (normal/pneumonia, normal/bacterial/viral)",train/PNEUMONIA/person1181_bacteria_3129.jpeg
+milestones/BACTERIA_03.jpeg,BACTERIA,PNEUMONIA,"Milestone 1 and 2 (normal/pneumonia, normal/bacterial/viral)",test/PNEUMONIA/person134_bacteria_641.jpeg
+milestones/BACTERIA_04.jpeg,BACTERIA,PNEUMONIA,"Milestone 1 and 2 (normal/pneumonia, normal/bacterial/viral)",train/PNEUMONIA/person69_bacteria_338.jpeg
+milestones/NORMAL_01.jpeg,NORMAL,NORMAL,"Milestone 1 and 2 (normal/pneumonia, normal/bacterial/viral)",train/NORMAL/IM-0439-0001-0001.jpeg
+milestones/NORMAL_02.jpeg,NORMAL,NORMAL,"Milestone 1 and 2 (normal/pneumonia, normal/bacterial/viral)",train/NORMAL/IM-0377-0001.jpeg
+milestones/NORMAL_03.jpeg,NORMAL,NORMAL,"Milestone 1 and 2 (normal/pneumonia, normal/bacterial/viral)",train/NORMAL/IM-0343-0001.jpeg
+milestones/NORMAL_04.jpeg,NORMAL,NORMAL,"Milestone 1 and 2 (normal/pneumonia, normal/bacterial/viral)",test/NORMAL/NORMAL2-IM-0376-0001.jpeg
+milestones/VIRUS_01.jpeg,VIRUS,PNEUMONIA,"Milestone 1 and 2 (normal/pneumonia, normal/bacterial/viral)",train/PNEUMONIA/person647_virus_1229.jpeg
+milestones/VIRUS_02.jpeg,VIRUS,PNEUMONIA,"Milestone 1 and 2 (normal/pneumonia, normal/bacterial/viral)",test/PNEUMONIA/person77_virus_139.jpeg
+milestones/VIRUS_03.jpeg,VIRUS,PNEUMONIA,"Milestone 1 and 2 (normal/pneumonia, normal/bacterial/viral)",train/PNEUMONIA/person591_virus_1139.jpeg
+milestones/VIRUS_04.jpeg,VIRUS,PNEUMONIA,"Milestone 1 and 2 (normal/pneumonia, normal/bacterial/viral)",train/PNEUMONIA/person650_virus_1232.jpeg
+final/COVID_01.png,COVID,,Final (normal/COVID/lung opacity/viral pneumonia),COVID/images/COVID-1671.png
+final/COVID_02.png,COVID,,Final (normal/COVID/lung opacity/viral pneumonia),COVID/images/COVID-1127.png
+final/COVID_03.png,COVID,,Final (normal/COVID/lung opacity/viral pneumonia),COVID/images/COVID-2669.png
+final/COVID_04.png,COVID,,Final (normal/COVID/lung opacity/viral pneumonia),COVID/images/COVID-250.png
+final/LUNG_OPACITY_01.png,LUNG_OPACITY,,Final (normal/COVID/lung opacity/viral pneumonia),Lung_Opacity/images/Lung_Opacity-2546.png
+final/LUNG_OPACITY_02.png,LUNG_OPACITY,,Final (normal/COVID/lung opacity/viral pneumonia),Lung_Opacity/images/Lung_Opacity-1892.png
+final/LUNG_OPACITY_03.png,LUNG_OPACITY,,Final (normal/COVID/lung opacity/viral pneumonia),Lung_Opacity/images/Lung_Opacity-5591.png
+final/LUNG_OPACITY_04.png,LUNG_OPACITY,,Final (normal/COVID/lung opacity/viral pneumonia),Lung_Opacity/images/Lung_Opacity-1726.png
+final/NORMAL_01.png,NORMAL,,Final (normal/COVID/lung opacity/viral pneumonia),Normal/images/Normal-9230.png
+final/NORMAL_02.png,NORMAL,,Final (normal/COVID/lung opacity/viral pneumonia),Normal/images/Normal-9961.png
+final/NORMAL_03.png,NORMAL,,Final (normal/COVID/lung opacity/viral pneumonia),Normal/images/Normal-7371.png
+final/NORMAL_04.png,NORMAL,,Final (normal/COVID/lung opacity/viral pneumonia),Normal/images/Normal-1903.png
+final/VIRAL_PNEUMONIA_01.png,VIRAL_PNEUMONIA,,Final (normal/COVID/lung opacity/viral pneumonia),Viral Pneumonia/images/Viral Pneumonia-708.png
+final/VIRAL_PNEUMONIA_02.png,VIRAL_PNEUMONIA,,Final (normal/COVID/lung opacity/viral pneumonia),Viral Pneumonia/images/Viral Pneumonia-429.png
+final/VIRAL_PNEUMONIA_03.png,VIRAL_PNEUMONIA,,Final (normal/COVID/lung opacity/viral pneumonia),Viral Pneumonia/images/Viral Pneumonia-1064.png
+final/VIRAL_PNEUMONIA_04.png,VIRAL_PNEUMONIA,,Final (normal/COVID/lung opacity/viral pneumonia),Viral Pneumonia/images/Viral Pneumonia-1061.png
